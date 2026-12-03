@@ -106,7 +106,7 @@ flowchart LR
 | AlphaGenome AVI | Optional SNV Phred bands (points + tie-break) |
 | Introme v2 | Splice score on panel alleles already in the callset; uncalled alleles only in `followup_reason` genes (0.9, then 0.7 if that gene has none) |
 | GATK-SV | Dosage / LoF SVs on panel gene and exon BEDs. Depth CN is `CN` else `RD_CN`. Depth-only artifacts stay as unscored `sv_artifact`. SNCA copy-gain scores only gene-scale multiplications |
-| ExpansionHunter | STR loci; `str_expanded` only with a cited pathogenic floor |
+| ExpansionHunter | STR loci; `str_expanded` with a cited pathogenic floor; `str_intermediate` for cited intermediate/gray-zone sizes |
 | Gauchian | GBA1 CN / recombinants / catalog SNVs (+ GBA1-PD Browser class bump) |
 | MitochondriaPipeline + MitImpact | mtDNA alleles with heteroplasmy and MITOMAP gates |
 | Phenotype report | Concordance / tie-break only — no evidence points |
@@ -155,6 +155,7 @@ Panel MOI (`AD` / `AR` / `XL` / `RISK` / `UNKNOWN`) plus tier gates decide wheth
 | `risk_carrier`, `risk_biallelic` | Risk gene (e.g. GBA1); biallelic is stronger but still partial |
 | `mtdna_pathogenic_candidate` | High-evidence mtDNA; not a nuclear Mendelian solve |
 | `str_expanded` | Expansion at or above a cited pathogenic floor |
+| `str_intermediate` | Allele at or above a cited intermediate floor, below pathogenic (review / partial) |
 | `AD_gof_intronic`, `AR_intronic_candidate` | Demoted intron / Introme support |
 | `not_qualifying` | Below MOI tier (or off-panel) — dropped from `candidates.tsv` unless `followup_reason` is set. Kept in the TSV for follow-up; omitted from `report.html` |
 | `module_not_assessed` | Empty unexplained shortlist stub naming a required module that did not run |

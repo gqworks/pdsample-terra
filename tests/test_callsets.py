@@ -87,8 +87,9 @@ def test_sample_callsets_ingested_and_kept(tmp_path, cfg):
     assert rfc1["str_repcn"] == "11/80"
     assert rfc1["str_repeat_ci"] == "11-11/70-95"
     assert rfc1["variant_id"] == "4-39348425-A-<STR11>,<STR80>-RFC1"
-    # Fixture allele 11/80 is below the cited RFC1 AAGGG floor (250).
+    # Fixture allele 11/80 is below pathogenic (400) but meets intermediate (11).
     assert bool(rfc1["str_expanded"]) is False
+    assert bool(rfc1["str_intermediate"]) is True
     deletion = table[table["hit_source"] == "gauchian"].iloc[0]
     assert deletion["consequence"] == "transcript_ablation"
     assert deletion["zygosity"] == "hom"
@@ -150,7 +151,36 @@ def test_atxn8os_above_cutoff_is_expanded(tmp_path, cfg):
     assert row["str_repcn"] == "9/101"
     assert row["str_repeat_ci"] == "9-9/90-120"
     assert bool(row["str_expanded"]) is True
+    assert bool(row["str_intermediate"]) is False
     assert "NBK1268" in str(row["str_citation"])
+
+
+def test_atxn1_intermediate_not_pathogenic(tmp_path, cfg):
+    """Gray-zone ATXN1 (36–38) qualifies as str_intermediate, not str_expanded."""
+    path = tmp_path / "eh_atxn1.vcf"
+    path.write_text(
+        "\n".join(
+            [
+                "##fileformat=VCFv4.2",
+                "##INFO=<ID=END,Number=1,Type=Integer,Description=End>",
+                "##INFO=<ID=REPID,Number=1,Type=String,Description=Locus>",
+                "##INFO=<ID=REF,Number=1,Type=Integer,Description=Reference repeats>",
+                "##FORMAT=<ID=GT,Number=1,Type=String,Description=GT>",
+                "##FORMAT=<ID=REPCN,Number=1,Type=String,Description=Repeat counts>",
+                "##FORMAT=<ID=REPCI,Number=1,Type=String,Description=Repeat count CI>",
+                "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE_A",
+                "chr6\t16327635\t.\tA\t<STR>\t.\tPASS\tEND=16327705;REPID=ATXN1;REF=30\t"
+                "GT:REPCN:REPCI\t0/1:30/37:30-30/36-38",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    table, _ = callsets.ingest_sample_callsets("SAMPLE_A", expansionhunter=path, cfg=cfg)
+    row = table[table["str_locus"] == "ATXN1"].iloc[0]
+    assert row["str_repcn"] == "30/37"
+    assert bool(row["str_expanded"]) is False
+    assert bool(row["str_intermediate"]) is True
 
 
 def test_fxn_both_alleles_and_repci(tmp_path, cfg):
@@ -184,6 +214,7 @@ def test_fxn_both_alleles_and_repci(tmp_path, cfg):
     assert row["variant_id"] == "9-69037286-A-<STR8>,<STR90>-FXN"
     assert row["repeat_count"] == 90
     assert bool(row["str_expanded"]) is True
+    assert bool(row["str_intermediate"]) is False
 
 
 def test_absent_callsets_are_not_assessed():

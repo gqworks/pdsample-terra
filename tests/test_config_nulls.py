@@ -1,5 +1,7 @@
 """Shipped liability thresholds stay null; STR cutoffs are cited when known."""
 
+from pathlib import Path
+
 from pdvar.config import load_config
 
 
@@ -30,6 +32,25 @@ def test_str_loci_pd_panel_has_cited_cutoffs():
         assert loci[key]["pathogenic_min_repeats"] is not None, key
         assert loci[key]["citation"], key
         assert "not in vendored EH catalog" not in str(loci[key]["citation"])
+
+
+def test_str_loci_intermediate_floors_match_catalog_tsv():
+    """intermediate_min_repeats mirrors TSV intermediate_range lower bounds."""
+    import csv
+
+    cfg = load_config()
+    tsv = Path(__file__).resolve().parents[1] / "workflow" / "assets" / "expansionhunter_catalog_sources.tsv"
+    with tsv.open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    for row in rows:
+        locus = row["locus_id"]
+        raw = (row.get("intermediate_range") or "").strip()
+        meta = cfg["str_loci"].get(locus) or {}
+        if not raw:
+            assert meta.get("intermediate_min_repeats") is None, locus
+            continue
+        low = int(raw.split("-", 1)[0])
+        assert meta.get("intermediate_min_repeats") == low, locus
 
 
 def test_expansionhunter_catalog_has_twenty_four_loci():

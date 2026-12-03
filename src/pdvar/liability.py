@@ -39,6 +39,8 @@ PARTIAL_STATUSES = {
     "MOI_unknown_candidate",
     "review_conflict",
     "mtdna_pathogenic_candidate",
+    # Intermediate / gray-zone STR size — never a Mendelian solve on size alone.
+    "str_intermediate",
 }
 
 

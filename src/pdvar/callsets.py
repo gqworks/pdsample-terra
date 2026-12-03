@@ -1,7 +1,8 @@
 """Ingest one sample's ExpansionHunter, Gauchian, and mtDNA outputs.
 
-No STR pathogenicity cutoff is applied unless config sets both
-``pathogenic_min_repeats`` and a citation.
+STR size flags require a citation plus a floor: ``pathogenic_min_repeats``
+for ``str_expanded``, and ``intermediate_min_repeats`` for the second-tier
+``str_intermediate`` tag (alleles below the pathogenic floor).
 """
 
 from __future__ import annotations
@@ -50,8 +51,8 @@ VARIANT_COLUMNS = [
     "muttaster", "muttaster_pred", "fathmm", "fathmm_pred",
     "clinvar", "clinvar_class", "variant_class", "hit_source", "heteroplasmy",
     "mitomap_status", "mitomap_clinical_info", "mitomap_gb_freq", "apogee2_class", "apogee2_score", "mitotip_score", "mitotip_quartile",
-    "mlc_score", "mitimpact_hgvs", "repeat_count", "str_locus", "str_expanded", "str_citation",
-    "str_n_expanded_alleles", "str_motif", "str_motif_pathogenic", "str_moi",
+    "mlc_score", "mitimpact_hgvs", "repeat_count", "str_locus", "str_expanded", "str_intermediate",
+    "str_citation", "str_n_expanded_alleles", "str_motif", "str_motif_pathogenic", "str_moi",
     "str_repcn", "str_repeat_ci", "copy_number",
     "dosage_mechanism", "dosage_event", "scored_dosage",
 ]
@@ -161,15 +162,34 @@ def _motif_is_pathogenic(motif: str, expected: set[str]) -> object:
     return False
 
 
-def _expanded(locus: str, counts: list[float], cfg: dict) -> tuple[object, str, object]:
-    """Return ``(any_allele_expanded, citation, n_alleles_at_or_above_floor)``."""
+def _expanded(locus: str, counts: list[float], cfg: dict) -> tuple[object, object, str, object]:
+    """Return ``(str_expanded, str_intermediate, citation, n_pathogenic_alleles)``.
+
+    Pathogenic wins: an allele set that meets ``pathogenic_min_repeats`` is
+    ``str_expanded`` only. ``str_intermediate`` is true when any allele meets
+    ``intermediate_min_repeats`` and none meet the pathogenic floor. Both
+    floors require a non-empty ``citation``.
+    """
     meta = (cfg.get("str_loci") or {}).get(locus) or {}
-    cutoff = meta.get("pathogenic_min_repeats")
+    path_cut = meta.get("pathogenic_min_repeats")
+    inter_cut = meta.get("intermediate_min_repeats")
     citation = meta.get("citation")
-    if cutoff is None or not citation or not counts:
-        return pd.NA, "", pd.NA
-    n_hit = sum(1 for value in counts if value >= float(cutoff))
-    return bool(n_hit > 0), str(citation), int(n_hit)
+    if not citation or not counts:
+        return pd.NA, pd.NA, "", pd.NA
+    n_path = sum(1 for value in counts if path_cut is not None and value >= float(path_cut))
+    n_inter = sum(1 for value in counts if inter_cut is not None and value >= float(inter_cut))
+    if path_cut is None and inter_cut is None:
+        return pd.NA, pd.NA, "", pd.NA
+    expanded: object = bool(n_path > 0) if path_cut is not None else pd.NA
+    if inter_cut is None:
+        intermediate: object = pd.NA
+    elif path_cut is not None and n_path > 0:
+        intermediate = False
+    else:
+        intermediate = bool(n_inter > 0)
+    cite = str(citation) if (path_cut is not None or inter_cut is not None) else ""
+    n_hit: object = int(n_path) if path_cut is not None else pd.NA
+    return expanded, intermediate, cite, n_hit
 
 
 def _format_str_count(value: float) -> str:
@@ -275,7 +295,7 @@ def parse_expansionhunter(path: str | Path, cfg: dict | None = None, sample_pref
             if not _carrier_gt(gt):
                 continue
             carriers.add(str(sample))
-            expanded, citation, n_hit = _expanded(locus, counts, cfg)
+            expanded, intermediate, citation, n_hit = _expanded(locus, counts, cfg)
             repeat_count = max(counts) if counts else pd.NA
             alt = _str_alt_from_counts(counts, record["alt"])
             repcn = _str_field(fmt, "REPCN") or ("/".join(_format_str_count(v) for v in counts) if counts else "")
@@ -305,6 +325,7 @@ def parse_expansionhunter(path: str | Path, cfg: dict | None = None, sample_pref
                     repeat_count=repeat_count if repeat_count is not pd.NA else (ref_repeats if ref_repeats is not None else pd.NA),
                     str_locus=locus,
                     str_expanded=expanded,
+                    str_intermediate=intermediate,
                     str_citation=citation,
                     str_n_expanded_alleles=n_hit if n_hit is not pd.NA else pd.NA,
                     str_motif=motif or pd.NA,
