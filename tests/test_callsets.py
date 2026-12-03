@@ -18,8 +18,10 @@ def _eh(path: Path) -> None:
                 "##INFO=<ID=REF,Number=1,Type=Integer,Description=Reference repeats>",
                 "##FORMAT=<ID=GT,Number=1,Type=String,Description=GT>",
                 "##FORMAT=<ID=REPCN,Number=1,Type=String,Description=Repeat counts>",
+                "##FORMAT=<ID=REPCI,Number=1,Type=String,Description=Repeat count CI>",
                 "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE_A\tSAMPLE_B",
-                "chr4\t39348425\t.\tA\t<STR>\t.\tPASS\tEND=39348479;REPID=RFC1;REF=11\tGT:REPCN\t0/1:11/80\t0/0:11/11",
+                "chr4\t39348425\t.\tA\t<STR>\t.\tPASS\tEND=39348479;REPID=RFC1;REF=11\t"
+                "GT:REPCN:REPCI\t0/1:11/80:11-11/70-95\t0/0:11/11:11-11/11-11",
             ]
         )
         + "\n",
@@ -81,6 +83,10 @@ def test_sample_callsets_ingested_and_kept(tmp_path, cfg):
     rfc1 = table[table["str_locus"] == "RFC1"].iloc[0]
     assert rfc1["sample_id"] == "SAMPLE_A"
     assert rfc1["gene"] == "RFC1"
+    assert rfc1["alt"] == "<STR11>,<STR80>"
+    assert rfc1["str_repcn"] == "11/80"
+    assert rfc1["str_repeat_ci"] == "11-11/70-95"
+    assert rfc1["variant_id"] == "4-39348425-A-<STR11>,<STR80>-RFC1"
     # Fixture allele 11/80 is below the cited RFC1 AAGGG floor (250).
     assert bool(rfc1["str_expanded"]) is False
     deletion = table[table["hit_source"] == "gauchian"].iloc[0]
@@ -128,8 +134,10 @@ def test_atxn8os_above_cutoff_is_expanded(tmp_path, cfg):
                 "##INFO=<ID=REF,Number=1,Type=Integer,Description=Reference repeats>",
                 "##FORMAT=<ID=GT,Number=1,Type=String,Description=GT>",
                 "##FORMAT=<ID=REPCN,Number=1,Type=String,Description=Repeat counts>",
+                "##FORMAT=<ID=REPCI,Number=1,Type=String,Description=Repeat count CI>",
                 "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE_A",
-                "chr13\t70139383\t.\tA\t<STR>\t.\tPASS\tEND=70139428;REPID=ATXN8OS;REF=15\tGT:REPCN\t1/2:9/101",
+                "chr13\t70139383\t.\tA\t<STR>\t.\tPASS\tEND=70139428;REPID=ATXN8OS;REF=15\t"
+                "GT:REPCN:REPCI\t1/2:9/101:9-9/90-120",
             ]
         )
         + "\n",
@@ -138,8 +146,44 @@ def test_atxn8os_above_cutoff_is_expanded(tmp_path, cfg):
     table, _ = callsets.ingest_sample_callsets("SAMPLE_A", expansionhunter=path, cfg=cfg)
     row = table[table["str_locus"] == "ATXN8OS"].iloc[0]
     assert row["repeat_count"] == 101
+    assert row["alt"] == "<STR9>,<STR101>"
+    assert row["str_repcn"] == "9/101"
+    assert row["str_repeat_ci"] == "9-9/90-120"
     assert bool(row["str_expanded"]) is True
     assert "NBK1268" in str(row["str_citation"])
+
+
+def test_fxn_both_alleles_and_repci(tmp_path, cfg):
+    """FXN expansions keep both <STRn> alleles and REPCI spanning ranges."""
+    path = tmp_path / "eh_fxn.vcf"
+    path.write_text(
+        "\n".join(
+            [
+                "##fileformat=VCFv4.2",
+                "##INFO=<ID=END,Number=1,Type=Integer,Description=End>",
+                "##INFO=<ID=REPID,Number=1,Type=String,Description=Locus>",
+                "##INFO=<ID=VARID,Number=1,Type=String,Description=Locus>",
+                "##INFO=<ID=REF,Number=1,Type=Integer,Description=Reference repeats>",
+                "##FORMAT=<ID=GT,Number=1,Type=String,Description=GT>",
+                "##FORMAT=<ID=REPCN,Number=1,Type=String,Description=Repeat counts>",
+                "##FORMAT=<ID=REPCI,Number=1,Type=String,Description=Repeat count CI>",
+                "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE_A",
+                "chr9\t69037286\t.\tA\t<STR8>,<STR90>\t.\tPASS\t"
+                "END=69037304;REPID=FXN;VARID=FXN;REF=8\t"
+                "GT:REPCN:REPCI\t0/1:8/90:8-8/71-119",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    table, _ = callsets.ingest_sample_callsets("SAMPLE_A", expansionhunter=path, cfg=cfg)
+    row = table[table["str_locus"] == "FXN"].iloc[0]
+    assert row["alt"] == "<STR8>,<STR90>"
+    assert row["str_repcn"] == "8/90"
+    assert row["str_repeat_ci"] == "8-8/71-119"
+    assert row["variant_id"] == "9-69037286-A-<STR8>,<STR90>-FXN"
+    assert row["repeat_count"] == 90
+    assert bool(row["str_expanded"]) is True
 
 
 def test_absent_callsets_are_not_assessed():

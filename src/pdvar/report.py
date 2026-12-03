@@ -45,6 +45,7 @@ LEAD_COLUMNS = [
     "rank", "sample_id", "gene", "moi", "inheritance_status",
     "variant_id", "chrom", "pos", "ref", "alt", "end",
     "hgvsc", "hgvsp", "svtype", "svlen",
+    "str_repcn", "str_repeat_ci", "repeat_count", "str_locus",
 ]
 TRAIL_COLUMNS = ["followup_reason"]
 
@@ -58,6 +59,9 @@ RANKED_SUMMARY_COLUMNS = [
     ("Zygosity", "zygosity"),
     ("hgvsc", "hgvsc"),
     ("hgvsp", "hgvsp"),
+    ("STR alleles", "alt"),
+    ("STR REPCN", "str_repcn"),
+    ("STR repeat CI", "str_repeat_ci"),
     ("ClinVar", "clinvar_class"),
     ("gnomad AF", "gnomad_af"),
     ("gnomad popmax AF", "gnomad_popmax_af"),
