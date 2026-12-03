@@ -1390,7 +1390,7 @@ task Assess {
     String pdvar_git_url = "https://github.com/gqworks/pdsample-terra.git"
     # Pin a commit SHA (not "main") so Cromwell call-cache invalidates when pdvar changes.
     # Bump when src/pdvar changes (includes gba1_paralog AB keep for specialty sources).
-    String pdvar_git_commit = "ad887980faeea513249223de7816486e74fa551c"
+    String pdvar_git_commit = "539f28ffdfadc77f4ed2654e775c323ef7d49c70"
   }
   Int disk_gb = ceil(size(vep_vcf, "GiB") + size(small_vcf, "GiB") + size(sv_vcf, "GiB") + size(expansionhunter_vcf, "GiB") + size(mtdna_vcf, "GiB") + size(introme_tsv, "GiB") + size(select_first([avi_tsv, vep_vcf]), "GiB") + size(ref_fasta, "GiB") + size(ref_fasta_index, "GiB") + size(gtf, "GiB") + 150)
   command <<<

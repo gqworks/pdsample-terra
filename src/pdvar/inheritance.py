@@ -195,15 +195,23 @@ def evaluate_inheritance(df: pd.DataFrame, icfg: dict) -> pd.DataFrame:
     df.loc[(df["moi"] == "AD") & ad_q, "inheritance_status"] = "AD_candidate"
     df.loc[(df["moi"] == "RISK") & ad_q, "inheritance_status"] = "risk_carrier"
     gba_q = pd.Series(False, index=df.index)
+    gene = df["gene"].astype(str).str.upper() if "gene" in df.columns else pd.Series("", index=df.index)
     if icfg.get("qualify_gba1_pd_class", True) and "gba1_pd_class" in df.columns:
         allowed = {
             str(item).strip().lower()
             for item in (icfg.get("gba1_pd_qualify_classes") or ("severe", "mild", "risk"))
         }
         gba_class = df["gba1_pd_class"].fillna("").astype(str).str.strip().str.lower()
-        gene = df["gene"].astype(str).str.upper() if "gene" in df.columns else pd.Series("", index=df.index)
         gba_q = gene.eq("GBA1") & gba_class.isin(allowed)
         df.loc[gba_q, "inheritance_status"] = "risk_carrier"
+    # Gauchian named recombinants (RecNciI, RecTL, …) even if browser class unset.
+    if icfg.get("qualify_gba1_recombinants", True) and "dosage_event" in df.columns and "hit_source" in df.columns:
+        hit = df["hit_source"].fillna("").astype(str)
+        event = df["dosage_event"].fillna("").astype(str)
+        rec_q = gene.eq("GBA1") & hit.eq("gauchian") & event.eq("recombinant")
+        if rec_q.any():
+            gba_q = gba_q | rec_q
+            df.loc[rec_q, "inheritance_status"] = "risk_carrier"
     df.loc[(df["moi"] == "XL") & ad_q & (df["zygosity"] == "hemi"), "inheritance_status"] = "XL_hemi"
     df.loc[(df["moi"] == "XL") & ad_q & (df["zygosity"] != "hemi"), "inheritance_status"] = "AD_candidate"
     unknown_q = _qualifies(df, icfg.get("unknown_moi_min_tier", icfg["ad_min_tier"]))

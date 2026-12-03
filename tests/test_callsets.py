@@ -18,8 +18,10 @@ def _eh(path: Path) -> None:
                 "##INFO=<ID=REF,Number=1,Type=Integer,Description=Reference repeats>",
                 "##FORMAT=<ID=GT,Number=1,Type=String,Description=GT>",
                 "##FORMAT=<ID=REPCN,Number=1,Type=String,Description=Repeat counts>",
+                "##FORMAT=<ID=REPCI,Number=1,Type=String,Description=Repeat count CI>",
                 "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE_A\tSAMPLE_B",
-                "chr4\t39348425\t.\tA\t<STR>\t.\tPASS\tEND=39348479;REPID=RFC1;REF=11\tGT:REPCN\t0/1:11/80\t0/0:11/11",
+                "chr4\t39348425\t.\tA\t<STR>\t.\tPASS\tEND=39348479;REPID=RFC1;REF=11\t"
+                "GT:REPCN:REPCI\t0/1:11/80:11-11/70-95\t0/0:11/11:11-11/11-11",
             ]
         )
         + "\n",
@@ -81,6 +83,10 @@ def test_sample_callsets_ingested_and_kept(tmp_path, cfg):
     rfc1 = table[table["str_locus"] == "RFC1"].iloc[0]
     assert rfc1["sample_id"] == "SAMPLE_A"
     assert rfc1["gene"] == "RFC1"
+    assert rfc1["alt"] == "<STR11>,<STR80>"
+    assert rfc1["str_repcn"] == "11/80"
+    assert rfc1["str_repeat_ci"] == "11-11/70-95"
+    assert rfc1["variant_id"] == "4-39348425-A-<STR11>,<STR80>-RFC1"
     # Fixture allele 11/80 is below the cited RFC1 AAGGG floor (250).
     assert bool(rfc1["str_expanded"]) is False
     deletion = table[table["hit_source"] == "gauchian"].iloc[0]
@@ -105,6 +111,9 @@ def test_sample_callsets_ingested_and_kept(tmp_path, cfg):
     recombinant = other[other["hit_source"] == "gauchian"].iloc[0]
     assert recombinant["consequence"] == "structural_variant"
     assert recombinant["clinvar_class"] == "none"
+    assert recombinant["dosage_event"] == "recombinant"
+    assert recombinant["gba1_pd_class"] == "severe"
+    assert recombinant["gba1_pd_variant_name"] == "RecNciI"
     by_module = other_status.set_index("module")["callset_status"]
     assert by_module["expansionhunter"] == "no STR"
     assert by_module["mtdna"] == "mtDNA not assessed"
@@ -125,8 +134,10 @@ def test_atxn8os_above_cutoff_is_expanded(tmp_path, cfg):
                 "##INFO=<ID=REF,Number=1,Type=Integer,Description=Reference repeats>",
                 "##FORMAT=<ID=GT,Number=1,Type=String,Description=GT>",
                 "##FORMAT=<ID=REPCN,Number=1,Type=String,Description=Repeat counts>",
+                "##FORMAT=<ID=REPCI,Number=1,Type=String,Description=Repeat count CI>",
                 "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE_A",
-                "chr13\t70139383\t.\tA\t<STR>\t.\tPASS\tEND=70139428;REPID=ATXN8OS;REF=15\tGT:REPCN\t1/2:9/101",
+                "chr13\t70139383\t.\tA\t<STR>\t.\tPASS\tEND=70139428;REPID=ATXN8OS;REF=15\t"
+                "GT:REPCN:REPCI\t1/2:9/101:9-9/90-120",
             ]
         )
         + "\n",
@@ -135,8 +146,44 @@ def test_atxn8os_above_cutoff_is_expanded(tmp_path, cfg):
     table, _ = callsets.ingest_sample_callsets("SAMPLE_A", expansionhunter=path, cfg=cfg)
     row = table[table["str_locus"] == "ATXN8OS"].iloc[0]
     assert row["repeat_count"] == 101
+    assert row["alt"] == "<STR9>,<STR101>"
+    assert row["str_repcn"] == "9/101"
+    assert row["str_repeat_ci"] == "9-9/90-120"
     assert bool(row["str_expanded"]) is True
     assert "NBK1268" in str(row["str_citation"])
+
+
+def test_fxn_both_alleles_and_repci(tmp_path, cfg):
+    """FXN expansions keep both <STRn> alleles and REPCI spanning ranges."""
+    path = tmp_path / "eh_fxn.vcf"
+    path.write_text(
+        "\n".join(
+            [
+                "##fileformat=VCFv4.2",
+                "##INFO=<ID=END,Number=1,Type=Integer,Description=End>",
+                "##INFO=<ID=REPID,Number=1,Type=String,Description=Locus>",
+                "##INFO=<ID=VARID,Number=1,Type=String,Description=Locus>",
+                "##INFO=<ID=REF,Number=1,Type=Integer,Description=Reference repeats>",
+                "##FORMAT=<ID=GT,Number=1,Type=String,Description=GT>",
+                "##FORMAT=<ID=REPCN,Number=1,Type=String,Description=Repeat counts>",
+                "##FORMAT=<ID=REPCI,Number=1,Type=String,Description=Repeat count CI>",
+                "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE_A",
+                "chr9\t69037286\t.\tA\t<STR8>,<STR90>\t.\tPASS\t"
+                "END=69037304;REPID=FXN;VARID=FXN;REF=8\t"
+                "GT:REPCN:REPCI\t0/1:8/90:8-8/71-119",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    table, _ = callsets.ingest_sample_callsets("SAMPLE_A", expansionhunter=path, cfg=cfg)
+    row = table[table["str_locus"] == "FXN"].iloc[0]
+    assert row["alt"] == "<STR8>,<STR90>"
+    assert row["str_repcn"] == "8/90"
+    assert row["str_repeat_ci"] == "8-8/71-119"
+    assert row["variant_id"] == "9-69037286-A-<STR8>,<STR90>-FXN"
+    assert row["repeat_count"] == 90
+    assert bool(row["str_expanded"]) is True
 
 
 def test_absent_callsets_are_not_assessed():
@@ -185,6 +232,51 @@ def test_native_gauchian_json_other_variants(tmp_path, cfg):
     assert abs(float(c681["allele_balance"]) - 11 / 25) < 1e-9
     status = assessment.set_index("module")["callset_status"]
     assert status["gauchian"] == "GBA1 carrier"
+
+
+def test_native_gauchian_recnci_qualifies_for_candidates(tmp_path, cfg):
+    """RecNciI carrier JSON becomes risk_carrier and is shortlisted."""
+    from pdvar.assess import _load_panel
+    from pdvar import filters, inheritance, report, scoring, gba1_pd, sv
+    from pdvar.config import PROJECT_ROOT
+
+    path = tmp_path / "APGS_012381.gauchian.json"
+    path.write_text(
+        json.dumps(
+            {
+                "APGS_012381": {
+                    "deletion_CN": 1,
+                    "GBAP1_like_variant_exon9_11": "RecNciI/",
+                    "other_variants": "",
+                    "haplotypes": {
+                        "is_carrier": True,
+                        "variants_allele1": ["RecNciI"],
+                        "variants_allele2": [],
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    table, assessment = callsets.ingest_sample_callsets("APGS_012381", gauchian=path, cfg=cfg)
+    assert assessment.set_index("module").loc["gauchian", "callset_status"] == "GBA1 carrier"
+    row = table.iloc[0]
+    assert row["alt"] == "RecNciI/"
+    assert row["gba1_pd_class"] == "severe"
+
+    panel = _load_panel(PROJECT_ROOT / "resources" / "panel" / "monopdaus-gene-inheritance.csv", cfg)
+    scored = filters.apply_filters(table, panel, cfg["filters"])
+    scored = scoring.score_variants(scored, cfg["scoring"])
+    scored = sv.apply_dosage_evidence(scored, cfg["scoring"])
+    scored = gba1_pd.annotate_and_score(scored, cfg)
+    scored = inheritance.annotate_moi(scored, panel)
+    scored = inheritance.evaluate_inheritance(scored, cfg["inheritance"])
+    assert scored.iloc[0]["inheritance_status"] == "risk_carrier"
+    assert int(scored.iloc[0]["evidence_score"]) >= 4  # gba1_pd_severe bump
+    cands = report.patient_candidates(scored, 20)
+    assert len(cands) == 1
+    assert cands.iloc[0]["alt"] == "RecNciI/"
+    assert "RecNciI" in report._report_candidates(cands)["alt"].astype(str).iloc[0]
 
 
 def test_gauchian_gbap1_like_needs_browser_path(tmp_path, cfg):

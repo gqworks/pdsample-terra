@@ -51,7 +51,8 @@ VARIANT_COLUMNS = [
     "clinvar", "clinvar_class", "variant_class", "hit_source", "heteroplasmy",
     "mitomap_status", "mitomap_clinical_info", "mitomap_gb_freq", "apogee2_class", "apogee2_score", "mitotip_score", "mitotip_quartile",
     "mlc_score", "mitimpact_hgvs", "repeat_count", "str_locus", "str_expanded", "str_citation",
-    "str_n_expanded_alleles", "str_motif", "str_motif_pathogenic", "str_moi", "copy_number",
+    "str_n_expanded_alleles", "str_motif", "str_motif_pathogenic", "str_moi",
+    "str_repcn", "str_repeat_ci", "copy_number",
     "dosage_mechanism", "dosage_event", "scored_dosage",
 ]
 
@@ -171,6 +172,37 @@ def _expanded(locus: str, counts: list[float], cfg: dict) -> tuple[object, str, 
     return bool(n_hit > 0), str(citation), int(n_hit)
 
 
+def _format_str_count(value: float) -> str:
+    """Render a repeat count for ``<STRn>`` alleles (prefer integer when exact)."""
+    if float(value).is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def _str_alt_from_counts(counts: list[float], record_alt: str) -> str:
+    """Both-allele ExpansionHunter ALT, e.g. ``<STR8>,<STR90>`` from REPCN.
+
+    Falls back to the full VCF ALT string when repeat counts are unavailable
+    (no longer truncating to the first ``,``-separated allele).
+    """
+    if counts:
+        return ",".join(f"<STR{_format_str_count(value)}>" for value in counts)
+    text = str(record_alt or "").strip()
+    if text and text not in {".", ""}:
+        return text
+    return "<STR>"
+
+
+def _str_field(fmt: dict, *names: str) -> str:
+    """First non-empty FORMAT field among ``names`` (e.g. REPCN / REPCI)."""
+    for name in names:
+        value = fmt.get(name)
+        text = str(value or "").strip()
+        if text and text.lower() not in {".", "nan", "none", "true"}:
+            return text
+    return ""
+
+
 def _locus_id(info: dict, record_id: str, cfg: dict) -> str:
     """Prefer VARID when it is a configured locus; skip auxiliary tracts (FXN_A, BEAN1_TAAAA)."""
     loci = cfg.get("str_loci") or {}
@@ -245,7 +277,10 @@ def parse_expansionhunter(path: str | Path, cfg: dict | None = None, sample_pref
             carriers.add(str(sample))
             expanded, citation, n_hit = _expanded(locus, counts, cfg)
             repeat_count = max(counts) if counts else pd.NA
-            alt = record["alt"].split(",")[0]
+            alt = _str_alt_from_counts(counts, record["alt"])
+            repcn = _str_field(fmt, "REPCN") or ("/".join(_format_str_count(v) for v in counts) if counts else "")
+            # REPCI is ExpansionHunter's per-allele repeat-count CI (e.g. 8-8/71-119).
+            repeat_ci = _str_field(fmt, "REPCI")
             motif = _observed_motif(info, fmt, alt)
             chrom = chrom_bare(record["chrom"])
             rows.append(
@@ -275,6 +310,8 @@ def parse_expansionhunter(path: str | Path, cfg: dict | None = None, sample_pref
                     str_motif=motif or pd.NA,
                     str_motif_pathogenic=_motif_is_pathogenic(motif, expected_motifs),
                     str_moi=moi,
+                    str_repcn=repcn or pd.NA,
+                    str_repeat_ci=repeat_ci or pd.NA,
                     scored_dosage=False,
                 )
             )
@@ -687,30 +724,37 @@ def parse_gauchian(
             zyg = "hom" if cn == 0 else "het"
             genotype = "1/1" if zyg == "hom" else "0/1"
             clinvar_class = "P/LP" if path_flag else "none"
-            rows.append(
-                _blank_row(
-                    sample_id=sample,
-                    family_id=sample,
-                    chrom="1",
-                    pos=_GBA1_LOCUS_POS,
-                    end=_GBA1_LOCUS_POS,
-                    ref="N",
-                    alt=alt,
-                    variant_id=f"1-{_GBA1_LOCUS_POS}-N-{alt}-{sample}",
-                    gene="GBA1",
-                    consequence=consequence,
-                    genotype=genotype,
-                    zygosity=zyg,
-                    clinvar="" if not path_flag else "Pathogenic",
-                    clinvar_class=clinvar_class,
-                    variant_class=variant_class,
-                    hit_source="gauchian",
-                    copy_number=cn if cn is not None else pd.NA,
-                    dosage_mechanism=mechanism,
-                    dosage_event=event,
-                    scored_dosage=scored,
-                )
+            from .gba1_pd import is_gauchian_named_recombinant
+
+            # Named Rec* alleles (RecNciI, RecTL, …) are severe PD-risk recombinants;
+            # seed gba1_pd_class so inheritance/scoring treat them like browser severe.
+            named_rec = event == "recombinant" and is_gauchian_named_recombinant(alt)
+            row = _blank_row(
+                sample_id=sample,
+                family_id=sample,
+                chrom="1",
+                pos=_GBA1_LOCUS_POS,
+                end=_GBA1_LOCUS_POS,
+                ref="N",
+                alt=alt,
+                variant_id=f"1-{_GBA1_LOCUS_POS}-N-{alt}-{sample}",
+                gene="GBA1",
+                consequence=consequence,
+                genotype=genotype,
+                zygosity=zyg,
+                clinvar="" if not path_flag else "Pathogenic",
+                clinvar_class=clinvar_class,
+                variant_class=variant_class,
+                hit_source="gauchian",
+                copy_number=cn if cn is not None else pd.NA,
+                dosage_mechanism=mechanism,
+                dosage_event=event,
+                scored_dosage=scored,
             )
+            if named_rec:
+                row["gba1_pd_class"] = "severe"
+                row["gba1_pd_variant_name"] = str(alt).strip().rstrip("/")
+            rows.append(row)
         catalog_variants = list(parsed_other)
         for hgvsc, hgvsp in resolved_protein:
             if gba_c_dot(hgvsc) not in {gba_c_dot(c) for c, _ in catalog_variants}:

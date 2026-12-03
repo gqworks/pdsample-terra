@@ -62,6 +62,14 @@ def is_gauchian_protein_token(text: object) -> bool:
     return bool(_GAUCHIAN_PROTEIN_TOKEN.fullmatch(token))
 
 
+def is_gauchian_named_recombinant(text: object) -> bool:
+    """True for Gauchian gene↔GBAP1 recombinant labels such as ``RecNciI`` / ``RecTL``."""
+    token = str(text or "").strip().rstrip("/")
+    if not token or is_gauchian_protein_token(token):
+        return False
+    return token.upper().startswith("REC")
+
+
 def resolve_gauchian_protein_token(token: str, browser: pd.DataFrame) -> tuple[str, str] | None:
     """Map a Gauchian ``GBAP1_like`` / haplotype token to browser ``(cdna, protein)``."""
     token = str(token or "").strip().rstrip("/")
