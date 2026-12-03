@@ -127,7 +127,7 @@ workflow PdSample {
     # Pin a SHA so Assess call-cache invalidates when pdvar (src/pdvar) changes.
     # "main" does not change as an input string when the tip of main moves.
     # Bump when src/pdvar changes (includes gba1_paralog AB keep for specialty sources).
-    String pdvar_git_commit = "ad887980faeea513249223de7816486e74fa551c"
+    String pdvar_git_commit = "5c18af8ca7165dd1ac483ad16a797a5dcb185dc7"
     # Optional GP2-style phenotype text. Age at onset, ancestry, and clinical fields
     # are read from this file only (no separate sample-table phenotype columns).
     # String (not File?) so Terra blank sample cells ("") do not become an illegal
