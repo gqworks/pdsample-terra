@@ -252,6 +252,44 @@ def test_gba1_pd_class_qualifies_clinvar_blb(cfg):
     assert out.loc[0, "inheritance_status"] == "risk_carrier"
 
 
+def test_gauchian_named_recombinant_qualifies_as_risk_carrier(cfg):
+    """RecNciI / RecTL structural rows qualify even without browser c. HGVS."""
+    rows = pd.DataFrame(
+        [
+            {
+                "sample_id": "APGS_012381",
+                "gene": "GBA1",
+                "moi": "RISK",
+                "zygosity": "het",
+                "tier": 4,
+                "introme_class": "none",
+                "evidence_reasons": "",
+                "consequence": "structural_variant",
+                "clinvar_class": "none",
+                "hit_source": "gauchian",
+                "dosage_event": "recombinant",
+                "alt": "RecNciI/",
+            },
+            {
+                "sample_id": "S2",
+                "gene": "GBA1",
+                "moi": "RISK",
+                "zygosity": "het",
+                "tier": 4,
+                "introme_class": "none",
+                "evidence_reasons": "",
+                "consequence": "structural_variant",
+                "clinvar_class": "none",
+                "hit_source": "gauchian",
+                "dosage_event": "recombinant",
+                "alt": "RecTL",
+            },
+        ]
+    )
+    out = inheritance.evaluate_inheritance(rows, cfg["inheritance"])
+    assert out["inheritance_status"].tolist() == ["risk_carrier", "risk_carrier"]
+
+
 def test_clinvar_vus_ad_missense_qualifies_below_tier(cfg):
     """XPR1-style AD missense VUS at tier 4 becomes AD_candidate (het or hom)."""
     for zyg in ("het", "hom"):

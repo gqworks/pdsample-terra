@@ -687,30 +687,37 @@ def parse_gauchian(
             zyg = "hom" if cn == 0 else "het"
             genotype = "1/1" if zyg == "hom" else "0/1"
             clinvar_class = "P/LP" if path_flag else "none"
-            rows.append(
-                _blank_row(
-                    sample_id=sample,
-                    family_id=sample,
-                    chrom="1",
-                    pos=_GBA1_LOCUS_POS,
-                    end=_GBA1_LOCUS_POS,
-                    ref="N",
-                    alt=alt,
-                    variant_id=f"1-{_GBA1_LOCUS_POS}-N-{alt}-{sample}",
-                    gene="GBA1",
-                    consequence=consequence,
-                    genotype=genotype,
-                    zygosity=zyg,
-                    clinvar="" if not path_flag else "Pathogenic",
-                    clinvar_class=clinvar_class,
-                    variant_class=variant_class,
-                    hit_source="gauchian",
-                    copy_number=cn if cn is not None else pd.NA,
-                    dosage_mechanism=mechanism,
-                    dosage_event=event,
-                    scored_dosage=scored,
-                )
+            from .gba1_pd import is_gauchian_named_recombinant
+
+            # Named Rec* alleles (RecNciI, RecTL, …) are severe PD-risk recombinants;
+            # seed gba1_pd_class so inheritance/scoring treat them like browser severe.
+            named_rec = event == "recombinant" and is_gauchian_named_recombinant(alt)
+            row = _blank_row(
+                sample_id=sample,
+                family_id=sample,
+                chrom="1",
+                pos=_GBA1_LOCUS_POS,
+                end=_GBA1_LOCUS_POS,
+                ref="N",
+                alt=alt,
+                variant_id=f"1-{_GBA1_LOCUS_POS}-N-{alt}-{sample}",
+                gene="GBA1",
+                consequence=consequence,
+                genotype=genotype,
+                zygosity=zyg,
+                clinvar="" if not path_flag else "Pathogenic",
+                clinvar_class=clinvar_class,
+                variant_class=variant_class,
+                hit_source="gauchian",
+                copy_number=cn if cn is not None else pd.NA,
+                dosage_mechanism=mechanism,
+                dosage_event=event,
+                scored_dosage=scored,
             )
+            if named_rec:
+                row["gba1_pd_class"] = "severe"
+                row["gba1_pd_variant_name"] = str(alt).strip().rstrip("/")
+            rows.append(row)
         catalog_variants = list(parsed_other)
         for hgvsc, hgvsp in resolved_protein:
             if gba_c_dot(hgvsc) not in {gba_c_dot(c) for c, _ in catalog_variants}:
