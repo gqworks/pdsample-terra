@@ -27,6 +27,8 @@ STATUS_PRIORITY = {
     # Haplogroup / unannotated mtDNA stays off the shortlist (see patient_candidates).
     "mtdna_variant": 8,
     "str_expanded": 1,
+    # Intermediate / gray-zone STR size: reviewable but below pathogenic solve band.
+    "str_intermediate": 3,
     "MOI_unknown_candidate": 4,
     # Introme-only intron support demoted below coding / SV AR solves.
     "AR_intronic_candidate": 5,
@@ -194,6 +196,7 @@ def _must_keep_mask(df: pd.DataFrame) -> pd.Series:
             "AR_hemizygous",
             "AR_second_hit_splice",
             "str_expanded",
+            "str_intermediate",
             "risk_carrier",
             "risk_biallelic",
             "AD_candidate",

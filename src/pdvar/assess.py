@@ -85,8 +85,9 @@ def _integrate_special_calls(df: pd.DataFrame, cfg: dict | None = None) -> pd.Da
     status = df["inheritance_status"].astype(str) if "inheritance_status" in df.columns else pd.Series("", index=df.index)
     mt = df["hit_source"].eq("mtdna") & status.isin(["not_qualifying", "nan", ""])
     df.loc[mt, "inheritance_status"] = "mtdna_variant"
+    eh = df["hit_source"].eq("expansionhunter")
     if "str_expanded" in df.columns:
-        expanded = df["hit_source"].eq("expansionhunter") & df["str_expanded"].fillna(False).astype(bool)
+        expanded = eh & df["str_expanded"].fillna(False).astype(bool)
         df.loc[expanded, "inheritance_status"] = "str_expanded"
         if "followup_reason" not in df.columns:
             df["followup_reason"] = ""
@@ -114,6 +115,16 @@ def _integrate_special_calls(df: pd.DataFrame, cfg: dict | None = None) -> pd.Da
             else:
                 extra = "single expanded allele in recessive STR, motif not confirmed"
             df.at[idx, "followup_reason"] = compound._append_reason(df.at[idx, "followup_reason"], extra)
+    # Second-tier intermediate alleles: qualify for review, never override pathogenic.
+    if "str_intermediate" in df.columns:
+        status_now = df["inheritance_status"].astype(str) if "inheritance_status" in df.columns else pd.Series("", index=df.index)
+        intermediate = (
+            eh
+            & df["str_intermediate"].fillna(False).astype(bool)
+            & ~df.get("str_expanded", pd.Series(False, index=df.index)).fillna(False).astype(bool)
+            & status_now.isin(["not_qualifying", "nan", ""])
+        )
+        df.loc[intermediate, "inheritance_status"] = "str_intermediate"
     max_af = None
     if cfg is not None:
         max_af = (cfg.get("filters") or {}).get("max_gnomad_af")

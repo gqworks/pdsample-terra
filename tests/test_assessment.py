@@ -469,6 +469,23 @@ def test_str_expansion_sets_classification():
     out = liability.classify_cohort(biallelic, ["S3"], cfg={"str_ar_loci": ["RFC1", "CSTB", "FXN"]})
     assert out.iloc[0]["classification"] == "solved"
 
+    intermediate = pd.DataFrame(
+        [
+            {
+                "sample_id": "S4",
+                "gene": "ATXN1",
+                "str_locus": "ATXN1",
+                "inheritance_status": "str_intermediate",
+                "str_expanded": False,
+                "str_intermediate": True,
+                "str_n_expanded_alleles": 0,
+                "variant_id": "atxn1-inter",
+            }
+        ]
+    )
+    out = liability.classify_cohort(intermediate, ["S4"], cfg={"str_ar_loci": ["RFC1", "CSTB", "FXN"]})
+    assert out.iloc[0]["classification"] == "partially_explained"
+
 
 def test_intron_only_ad_is_partial_including_mapt():
     intron = pd.DataFrame(

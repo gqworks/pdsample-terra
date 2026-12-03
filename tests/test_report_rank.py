@@ -213,6 +213,44 @@ def test_followup_single_het_force_kept_after_mendelian_solves():
     assert follow["followup_reason"] == reason
 
 
+def test_str_intermediate_survives_intronic_ar_flood():
+    """Intermediate/gray-zone STR must stay shortlisted without taking pathogenic priority."""
+    rows = [
+        {
+            "sample_id": "MH06257",
+            "gene": "ATXN1",
+            "variant_id": "ATXN1_inter",
+            "consequence": "short_tandem_repeat_variant",
+            "clinvar_class": "none",
+            "inheritance_status": "str_intermediate",
+            "hit_source": "expansionhunter",
+            "dosage_mechanism": "other",
+            "scored_dosage": False,
+            "evidence_score": 4,
+            "tier": 3,
+        },
+    ]
+    for i in range(30):
+        rows.append(
+            {
+                "sample_id": "MH06257",
+                "gene": f"GENE{i}",
+                "variant_id": f"intron{i}",
+                "consequence": "intron_variant",
+                "clinvar_class": "none",
+                "inheritance_status": "AR_hom",
+                "hit_source": "small_variant",
+                "dosage_mechanism": "other",
+                "scored_dosage": False,
+                "evidence_score": 7,
+                "tier": 2,
+            }
+        )
+    top = patient_candidates(pd.DataFrame(rows), max_per_patient=20)
+    assert "ATXN1_inter" in set(top["variant_id"])
+    assert len(top) > 20
+
+
 def test_str_expanded_survives_intronic_ar_flood():
     """ATXN8OS-style expansion must stay in the shortlist vs intron AR priority-0 noise."""
     rows = [
