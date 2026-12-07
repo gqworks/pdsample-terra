@@ -187,6 +187,7 @@ def test_ranked_candidates_summary_includes_heteroplasmy_and_mitomap_clinical():
         "hgvsc",
         "hgvsp",
         "STR alleles",
+        "STR motif",
         "STR REPCN",
         "STR repeat CI",
         "ClinVar",

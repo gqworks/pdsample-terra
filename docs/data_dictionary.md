@@ -27,7 +27,7 @@ Terra writes these Assess files into one `candidates` array column, in this orde
 | `tier`, `evidence_score`, `evidence_reasons` | Point triage. Tier 1 is the highest score band |
 | `inheritance_status` | `AR_comphet_candidate`, `AR_hom`, `AD_candidate`, `AD_gof_intronic` (weak intron in GoF/DN AD gene), `risk_biallelic`, `mtdna_pathogenic_candidate`, `mtdna_variant`, `str_expanded`, `str_intermediate`, `module_not_assessed`, and the other statuses in `src/pdvar/report.py` |
 | `str_n_expanded_alleles`, `str_motif`, `str_motif_pathogenic`, `str_moi` | Count of alleles at or above the pathogenic floor, observed motif when parsed, whether that motif is the pathogenic one, and STR inheritance |
-| `str_repcn`, `str_repeat_ci` | ExpansionHunter FORMAT `REPCN` (e.g. `8/90`) and `REPCI` per-allele confidence intervals (e.g. `8-8/71-119`). `alt` is both alleles as `<STR8>,<STR90>` |
+| `str_repcn`, `str_repeat_ci` | ExpansionHunter FORMAT `REPCN` (e.g. `8/90`) and `REPCI` per-allele confidence intervals (e.g. `8-8/71-119`). `alt` is both alleles as `<STR8>,<STR90>`. Report ranked table also shows `str_motif` |
 | `high_sr_background`, `freq_het`, `sv_artifact` | GATK-SV HIGH_SR_BACKGROUND flag, in-cohort FREQ_HET, and depth-only artifact tag (unscored; not a hard drop) |
 | `hit_source` | `small_variant`, `expansionhunter`, `gauchian`, `gba1_paralog`, `mtdna`, or `sv` |
 | `sv_panel_af` | True GATK-SV reference-panel AF when available (hard-filtered like gnomAD); not the joint-callset INFO/AF |
@@ -48,6 +48,7 @@ Terra writes these Assess files into one `candidates` array column, in this orde
 | `introme_score`, `introme_class` | Introme v2 score and high / moderate / low. High is ≥ 0.9 and takes `introme_high` points. Gene-scoped second-hit fallback at 0.7 is moderate |
 | `splice_rule`, `splice_subgroup`, `splice_sav_pct`, `splice_heuristic_n` | Sullivan et al. 2025 donor (Figure 3) or acceptor (Figure 4) splice-disruption call for an SNV in those windows. `splice_rule` is `DD4` / `DA2` and the like, `splice_subgroup` is `standard`, `context`, or `auxiliary`, and the percent and n are the published spliceogenicity. Blank for indels, alleles outside the windows, and when the reference FASTA or GTF was not available. No evidence points |
 | `str_locus`, `str_expanded`, `str_intermediate` | ExpansionHunter locus. `str_expanded` when any allele meets `pathogenic_min_repeats`; `str_intermediate` when any allele meets triage `intermediate_min_repeats` (STRchive min raised by benign-roof + 0.25·gap to pathogenic; shortlisted only if the sample has no solved finding) |
+| `str_motif` | Observed / catalog repeat unit from ExpansionHunter FORMAT/INFO `RU` or `MOTIF` (shown in the Assess report beside REPCN / REPCI) |
 | `heteroplasmy` | mtDNA allele fraction from FORMAT `AF`. Alleles below 1% are not ingested |
 | `age_onset`, `symptoms`, `ethnicity` | Patient fields parsed from the optional `phenotype_report` text when supplied |
 | `onset_match`, `matched_features`, `phenotype_score` | Concordance against `config/gene_phenotypes.yaml`. Onset in range is +2, outside is -2, and each matched feature or enriched ancestry is +1 |

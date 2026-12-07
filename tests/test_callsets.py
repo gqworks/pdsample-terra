@@ -16,11 +16,12 @@ def _eh(path: Path) -> None:
                 "##INFO=<ID=END,Number=1,Type=Integer,Description=End>",
                 "##INFO=<ID=REPID,Number=1,Type=String,Description=Locus>",
                 "##INFO=<ID=REF,Number=1,Type=Integer,Description=Reference repeats>",
+                "##INFO=<ID=RU,Number=1,Type=String,Description=Repeat unit>",
                 "##FORMAT=<ID=GT,Number=1,Type=String,Description=GT>",
                 "##FORMAT=<ID=REPCN,Number=1,Type=String,Description=Repeat counts>",
                 "##FORMAT=<ID=REPCI,Number=1,Type=String,Description=Repeat count CI>",
                 "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE_A\tSAMPLE_B",
-                "chr4\t39348425\t.\tA\t<STR>\t.\tPASS\tEND=39348479;REPID=RFC1;REF=11\t"
+                "chr4\t39348425\t.\tA\t<STR>\t.\tPASS\tEND=39348479;REPID=RFC1;REF=11;RU=AAAAG\t"
                 "GT:REPCN:REPCI\t0/1:11/80:11-11/70-95\t0/0:11/11:11-11/11-11",
             ]
         )
@@ -86,6 +87,7 @@ def test_sample_callsets_ingested_and_kept(tmp_path, cfg):
     assert rfc1["alt"] == "<STR11>,<STR80>"
     assert rfc1["str_repcn"] == "11/80"
     assert rfc1["str_repeat_ci"] == "11-11/70-95"
+    assert rfc1["str_motif"] == "AAAAG"
     assert rfc1["variant_id"] == "4-39348425-A-<STR11>,<STR80>-RFC1"
     # Fixture allele 11/80 is below pathogenic (400) and below triage intermediate (108).
     assert bool(rfc1["str_expanded"]) is False

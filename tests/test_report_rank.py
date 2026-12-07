@@ -698,3 +698,45 @@ def test_report_omits_not_qualifying_kept_in_tsv(tmp_path):
     assert ">phenotype score</th>" not in html_text
     assert ">followup_reason</th>" not in html_text
     assert ">Gene name</th>" in html_text
+
+
+def test_str_motif_shown_beside_repcn_in_report():
+    """Assess ranked report includes ExpansionHunter repeat sequence with REPCN/REPCI."""
+    candidates = pd.DataFrame(
+        [
+            {
+                "sample_id": "S1",
+                "gene": "ATXN1",
+                "variant_id": "6-16327635-A-<STR30>,<STR37>-ATXN1",
+                "inheritance_status": "str_intermediate",
+                "consequence": "short_tandem_repeat_variant",
+                "variant_class": "str",
+                "zygosity": "het",
+                "alt": "<STR30>,<STR37>",
+                "str_motif": "CAG",
+                "str_repcn": "30/37",
+                "str_repeat_ci": "30-30/36-38",
+                "clinvar_class": "none",
+                "tier": 3,
+                "evidence_score": 4,
+                "evidence_reasons": "",
+            }
+        ]
+    )
+    ordered = order_candidate_columns(candidates.assign(rank=1))
+    assert "str_motif" in ordered.columns
+    assert list(ordered.columns).index("str_motif") < list(ordered.columns).index("str_repcn")
+    assert list(ordered.columns).index("str_repcn") < list(ordered.columns).index("str_repeat_ci")
+
+    markdown = render_markdown("S1", candidates, pd.DataFrame(), {"modules": {}})
+    section = markdown.split("## Ranked candidates", 1)[1]
+    header = section.strip().splitlines()[0].split("\t")
+    assert header.index("STR motif") == header.index("STR alleles") + 1
+    assert header.index("STR REPCN") == header.index("STR motif") + 1
+    assert header.index("STR repeat CI") == header.index("STR REPCN") + 1
+    assert "CAG" in section
+    assert "30/37" in section
+    assert "30-30/36-38" in section
+    html = render_html(markdown, candidates)
+    assert ">STR motif</th>" in html
+    assert "CAG" in html
