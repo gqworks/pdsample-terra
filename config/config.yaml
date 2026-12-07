@@ -294,12 +294,19 @@ biomarkers:
 # pathogenic_min_repeats is STRchive pathogenic_min (https://strchive.org/; v2.28.0)
 # used by _expanded(), except FMR1 which keeps the FXTAS/POI premutation floor (≥55)
 # for PD triage while STRchive pathogenic_* is the FXS full mutation.
-# intermediate_min_repeats is the lower bound of STRchive intermediate_range
-# (mirrored in workflow/assets/expansionhunter_catalog_sources.tsv); alleles at
-# or above that floor but below pathogenic_min_repeats get str_intermediate
-# (qualifying triage tag, not the solved str_expanded path). Loci without a
-# cited intermediate range omit the key. Full age-of-onset / typical-onset /
-# pathogenic / intermediate ranges are in the TSV.
+# intermediate_min_repeats is a triage floor derived from STRchive
+# intermediate_range (mirrored in workflow/assets/expansionhunter_catalog_sources.tsv):
+#   R = STRchive_intermediate_min - 1   # benign-range roof
+#   triage = min(pathogenic_min - 1,
+#                max(STRchive_min, ceil(R + 0.25 * (pathogenic_min - R))))
+# (see pdvar.callsets.triage_intermediate_min). Near-reference STRchive bands
+# (ATXN10 33, RFC1 11, NOP56 15) rise substantially; classical gray zones stay
+# at or near STRchive. Alleles at or above that floor but below
+# pathogenic_min_repeats get str_intermediate (qualifying triage tag, not the
+# solved str_expanded path). Loci without a cited intermediate range omit the
+# key. Full age-of-onset / typical-onset / pathogenic / intermediate ranges are
+# in the TSV. str_intermediate is shortlisted only when the sample has no
+# Mendelian / pathogenic-STR solve.
 # Recessive STR loci solve only with a biallelic expansion and a confirmed
 # pathogenic motif. Until the motif is parsed, a one-allele RFC1 expansion is
 # partially_explained with followup_reason.
@@ -313,87 +320,87 @@ str_loci:
     gene: ATXN1
     pathogenic_min_repeats: 39
     intermediate_min_repeats: 36
-    citation: "STRchive SCA1_ATXN1 (https://strchive.org/loci/sca1_atxn1/): pathogenic 39–91 (intermediate 36–38); GeneReviews NBK1184"
+    citation: "STRchive SCA1_ATXN1 (https://strchive.org/loci/sca1_atxn1/): pathogenic 39–91 (STRchive intermediate 36–38; triage floor 36); GeneReviews NBK1184"
   ATXN2:
     gene: ATXN2
     pathogenic_min_repeats: 35
-    intermediate_min_repeats: 29
-    citation: "STRchive SCA2_ATXN2 (https://strchive.org/loci/sca2_atxn2/): pathogenic 35–500 (intermediate 29–34); GeneReviews NBK1275"
+    intermediate_min_repeats: 30
+    citation: "STRchive SCA2_ATXN2 (https://strchive.org/loci/sca2_atxn2/): pathogenic 35–500 (STRchive intermediate 29–34; triage floor 30 = R+0.25·gap); GeneReviews NBK1275"
   ATXN3:
     gene: ATXN3
     pathogenic_min_repeats: 60
-    intermediate_min_repeats: 45
-    citation: "STRchive SCA3_ATXN3 (https://strchive.org/loci/sca3_atxn3/): pathogenic 60–87 (intermediate 45–59); GeneReviews NBK1196"
+    intermediate_min_repeats: 48
+    citation: "STRchive SCA3_ATXN3 (https://strchive.org/loci/sca3_atxn3/): pathogenic 60–87 (STRchive intermediate 45–59; triage floor 48 = R+0.25·gap); GeneReviews NBK1196"
   CACNA1A:
     gene: CACNA1A
     pathogenic_min_repeats: 21
     intermediate_min_repeats: 19
-    citation: "STRchive SCA6_CACNA1A (https://strchive.org/loci/sca6_cacna1a/): pathogenic 21–33 (intermediate 19–20); GeneReviews NBK1140"
+    citation: "STRchive SCA6_CACNA1A (https://strchive.org/loci/sca6_cacna1a/): pathogenic 21–33 (STRchive intermediate 19–20; triage floor 19); GeneReviews NBK1140"
   ATXN7:
     gene: ATXN7
     pathogenic_min_repeats: 37
-    intermediate_min_repeats: 28
-    citation: "STRchive SCA7_ATXN7 (https://strchive.org/loci/sca7_atxn7/): pathogenic 37–460 (intermediate 28–35); GeneReviews NBK1256"
+    intermediate_min_repeats: 30
+    citation: "STRchive SCA7_ATXN7 (https://strchive.org/loci/sca7_atxn7/): pathogenic 37–460 (STRchive intermediate 28–35; triage floor 30 = R+0.25·gap); GeneReviews NBK1256"
   ATXN8OS:
     gene: ATXN8OS
     pathogenic_min_repeats: 71
-    intermediate_min_repeats: 50
-    citation: "STRchive SCA8_ATXN8OS (https://strchive.org/loci/sca8_atxn8os/): pathogenic 71–1300 (intermediate 50–70); GeneReviews NBK1268; EH REPID is CTG tract alone"
+    intermediate_min_repeats: 55
+    citation: "STRchive SCA8_ATXN8OS (https://strchive.org/loci/sca8_atxn8os/): pathogenic 71–1300 (STRchive intermediate 50–70; triage floor 55 = R+0.25·gap); GeneReviews NBK1268; EH REPID is CTG tract alone"
   ATXN10:
     gene: ATXN10
     pathogenic_min_repeats: 800
-    intermediate_min_repeats: 33
-    citation: "STRchive SCA10_ATXN10 (https://strchive.org/loci/sca10_atxn10/): pathogenic 800–4500 (intermediate 33–850); GeneReviews NBK1175"
+    intermediate_min_repeats: 224
+    citation: "STRchive SCA10_ATXN10 (https://strchive.org/loci/sca10_atxn10/): pathogenic 800–4500 (STRchive intermediate 33–850; triage floor 224 = R+0.25·gap from benign roof 32); GeneReviews NBK1175"
   PPP2R2B:
     gene: PPP2R2B
     pathogenic_min_repeats: 51
-    intermediate_min_repeats: 40
-    citation: "STRchive SCA12_PPP2R2B (https://strchive.org/loci/sca12_ppp2r2b/): pathogenic 51–78 (intermediate 40–49); GeneReviews NBK535148"
+    intermediate_min_repeats: 42
+    citation: "STRchive SCA12_PPP2R2B (https://strchive.org/loci/sca12_ppp2r2b/): pathogenic 51–78 (STRchive intermediate 40–49; triage floor 42 = R+0.25·gap); GeneReviews NBK535148"
   TBP:
     gene: TBP
     pathogenic_min_repeats: 49
-    intermediate_min_repeats: 41
-    citation: "STRchive SCA17_TBP (https://strchive.org/loci/sca17_tbp/): pathogenic 49–66 (intermediate/reduced 41–48); GeneReviews NBK1438"
+    intermediate_min_repeats: 43
+    citation: "STRchive SCA17_TBP (https://strchive.org/loci/sca17_tbp/): pathogenic 49–66 (STRchive intermediate/reduced 41–48; triage floor 43 = R+0.25·gap); GeneReviews NBK1438"
   FMR1:
     gene: FMR1
     pathogenic_min_repeats: 55
-    intermediate_min_repeats: 45
-    citation: "STRchive FXS_FMR1 (https://strchive.org/loci/fxs_fmr1/): FXS pathogenic 201–2000; FXTAS/POI premutation ~55–200 — PD triage floor 55; intermediate/gray-zone 45–54; GeneReviews NBK1384"
+    intermediate_min_repeats: 47
+    citation: "STRchive FXS_FMR1 (https://strchive.org/loci/fxs_fmr1/): FXS pathogenic 201–2000; FXTAS/POI premutation ~55–200 — PD triage floor 55; STRchive gray-zone 45–54 (triage intermediate floor 47 = R+0.25·gap); GeneReviews NBK1384"
   C9ORF72:
     gene: C9ORF72
     pathogenic_min_repeats: 31
-    intermediate_min_repeats: 24
-    citation: "STRchive FTDALS1_C9orf72 (https://strchive.org/loci/ftdals1_c9orf72/): pathogenic 31–4088 (intermediate 24–30); GeneReviews NBK268647"
+    intermediate_min_repeats: 25
+    citation: "STRchive FTDALS1_C9orf72 (https://strchive.org/loci/ftdals1_c9orf72/): pathogenic 31–4088 (STRchive intermediate 24–30; triage floor 25 = R+0.25·gap); GeneReviews NBK268647"
   RFC1:
     gene: RFC1
     pathogenic_min_repeats: 400
-    intermediate_min_repeats: 11
-    citation: "STRchive CANVAS_RFC1 (https://strchive.org/loci/canvas_rfc1/): pathogenic 400–2750 (intermediate 11–200); biallelic and motif-specific — EH size alone is a triage flag; GeneReviews NBK564656"
+    intermediate_min_repeats: 108
+    citation: "STRchive CANVAS_RFC1 (https://strchive.org/loci/canvas_rfc1/): pathogenic 400–2750 (STRchive intermediate 11–200; triage floor 108 = R+0.25·gap from benign roof 10); biallelic and motif-specific — EH size alone is a triage flag; GeneReviews NBK564656"
   HTT:
     gene: HTT
     pathogenic_min_repeats: 36
-    intermediate_min_repeats: 27
-    citation: "STRchive HD_HTT (https://strchive.org/loci/hd_htt/): pathogenic 36–250 (intermediate 27–35); GeneReviews NBK1305"
+    intermediate_min_repeats: 29
+    citation: "STRchive HD_HTT (https://strchive.org/loci/hd_htt/): pathogenic 36–250 (STRchive intermediate 27–35; triage floor 29 = R+0.25·gap); GeneReviews NBK1305"
   AR:
     gene: AR
     pathogenic_min_repeats: 38
     intermediate_min_repeats: 36
-    citation: "STRchive SBMA_AR (https://strchive.org/loci/sbma_ar/): pathogenic 38–68 (intermediate 36–37); GeneReviews NBK1333"
+    citation: "STRchive SBMA_AR (https://strchive.org/loci/sbma_ar/): pathogenic 38–68 (STRchive intermediate 36–37; triage floor 36); GeneReviews NBK1333"
   ATN1:
     gene: ATN1
     pathogenic_min_repeats: 48
-    intermediate_min_repeats: 36
-    citation: "STRchive DRPLA_ATN1 (https://strchive.org/loci/drpla_atn1/): pathogenic 48–93 (intermediate 36–47); GeneReviews NBK1491"
+    intermediate_min_repeats: 39
+    citation: "STRchive DRPLA_ATN1 (https://strchive.org/loci/drpla_atn1/): pathogenic 48–93 (STRchive intermediate 36–47; triage floor 39 = R+0.25·gap); GeneReviews NBK1491"
   NOP56:
     gene: NOP56
     pathogenic_min_repeats: 650
-    intermediate_min_repeats: 15
-    citation: "STRchive SCA36_NOP56 (https://strchive.org/loci/sca36_nop56/): pathogenic 650–2500 (intermediate 15–649); GeneReviews NBK535148"
+    intermediate_min_repeats: 173
+    citation: "STRchive SCA36_NOP56 (https://strchive.org/loci/sca36_nop56/): pathogenic 650–2500 (STRchive intermediate 15–649; triage floor 173 = R+0.25·gap from benign roof 14); GeneReviews NBK535148"
   JPH3:
     gene: JPH3
     pathogenic_min_repeats: 40
-    intermediate_min_repeats: 29
-    citation: "STRchive HDL2_JPH3 (https://strchive.org/loci/hdl2_jph3/): pathogenic 40–60 (intermediate 29–39); GeneReviews NBK1529"
+    intermediate_min_repeats: 31
+    citation: "STRchive HDL2_JPH3 (https://strchive.org/loci/hdl2_jph3/): pathogenic 40–60 (STRchive intermediate 29–39; triage floor 31 = R+0.25·gap); GeneReviews NBK1529"
   GIPC1:
     gene: GIPC1
     pathogenic_min_repeats: 73
@@ -405,13 +412,13 @@ str_loci:
   NOTCH2NLC:
     gene: NOTCH2NLC
     pathogenic_min_repeats: 66
-    intermediate_min_repeats: 38
-    citation: "STRchive NIID_NOTCH2NLC (https://strchive.org/loci/niid_notch2nlc/): pathogenic 66–517 (intermediate 38–65); GeneReviews NBK535148"
+    intermediate_min_repeats: 45
+    citation: "STRchive NIID_NOTCH2NLC (https://strchive.org/loci/niid_notch2nlc/): pathogenic 66–517 (STRchive intermediate 38–65; triage floor 45 = R+0.25·gap); GeneReviews NBK535148"
   FGF14:
     gene: FGF14
     pathogenic_min_repeats: 320
-    intermediate_min_repeats: 180
-    citation: "STRchive SCA27B_FGF14 (https://strchive.org/loci/sca27b_fgf14/): pathogenic 320–937 (intermediate 180–319); GeneReviews NBK599589"
+    intermediate_min_repeats: 215
+    citation: "STRchive SCA27B_FGF14 (https://strchive.org/loci/sca27b_fgf14/): pathogenic 320–937 (STRchive intermediate 180–319; triage floor 215 = R+0.25·gap); GeneReviews NBK599589"
   BEAN1:
     gene: BEAN1
     pathogenic_min_repeats: 110
@@ -423,5 +430,5 @@ str_loci:
   FXN:
     gene: FXN
     pathogenic_min_repeats: 56
-    intermediate_min_repeats: 34
-    citation: "STRchive FRDA_FXN (https://strchive.org/loci/frda_fxn/): pathogenic 56–1700 (intermediate 34–55); AR — biallelic expansion required; GeneReviews NBK1281"
+    intermediate_min_repeats: 39
+    citation: "STRchive FRDA_FXN (https://strchive.org/loci/frda_fxn/): pathogenic 56–1700 (STRchive intermediate 34–55; triage floor 39 = R+0.25·gap); AR — biallelic expansion required; GeneReviews NBK1281"

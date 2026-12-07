@@ -1,7 +1,9 @@
 """Shipped liability thresholds stay null; STR cutoffs are cited when known."""
 
+import csv
 from pathlib import Path
 
+from pdvar.callsets import triage_intermediate_min
 from pdvar.config import load_config
 
 
@@ -34,10 +36,21 @@ def test_str_loci_pd_panel_has_cited_cutoffs():
         assert "not in vendored EH catalog" not in str(loci[key]["citation"])
 
 
-def test_str_loci_intermediate_floors_match_catalog_tsv():
-    """intermediate_min_repeats mirrors TSV intermediate_range lower bounds."""
-    import csv
+def test_triage_intermediate_min_raises_near_ref_bands():
+    """Benign-roof + 0.25·gap raises ATXN10/RFC1/NOP56; tight gray zones hold."""
+    # ATXN10: STRchive 33, benign roof 32, pathogenic 800 → ceil(32 + 0.25*768) = 224.
+    assert triage_intermediate_min(33, 800) == 224
+    assert triage_intermediate_min(11, 400) == 108  # RFC1
+    assert triage_intermediate_min(15, 650) == 173  # NOP56
+    assert triage_intermediate_min(36, 39) == 36  # ATXN1 classical gray zone
+    assert triage_intermediate_min(19, 21) == 19  # CACNA1A
+    assert triage_intermediate_min(36, 38) == 36  # AR
+    # Never reach pathogenic.
+    assert triage_intermediate_min(33, 800) < 800
 
+
+def test_str_loci_intermediate_floors_follow_triage_rule():
+    """Config intermediate_min_repeats matches triage_intermediate_min(STRchive, path)."""
     cfg = load_config()
     tsv = Path(__file__).resolve().parents[1] / "workflow" / "assets" / "expansionhunter_catalog_sources.tsv"
     with tsv.open(encoding="utf-8") as handle:
@@ -49,8 +62,16 @@ def test_str_loci_intermediate_floors_match_catalog_tsv():
         if not raw:
             assert meta.get("intermediate_min_repeats") is None, locus
             continue
-        low = int(raw.split("-", 1)[0])
-        assert meta.get("intermediate_min_repeats") == low, locus
+        strchive_lo = int(raw.split("-", 1)[0])
+        path = int(meta["pathogenic_min_repeats"])
+        expected = triage_intermediate_min(strchive_lo, path)
+        assert meta.get("intermediate_min_repeats") == expected, (
+            locus,
+            meta.get("intermediate_min_repeats"),
+            expected,
+            strchive_lo,
+            path,
+        )
 
 
 def test_expansionhunter_catalog_has_twenty_four_loci():

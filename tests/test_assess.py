@@ -194,7 +194,9 @@ def test_assess_ranks_one_synthetic_sample(tmp_path):
     mito = candidates[candidates["gene"] == "MT-ND4"].iloc[0]
     assert mito["clinvar_class"] == "P/LP"
     assert "mitomap_pathogenic" in str(mito["evidence_reasons"])
-    assert by_gene["RFC1"] == {"str_intermediate"}
+    # Near-reference RFC1 (11/12) is not intermediate (floor omitted); sample is
+    # already solved by PINK1 so any intermediate STR would also be suppressed.
+    assert "RFC1" not in by_gene
 
     assert set(written) >= {"candidates_tsv", "report_html", "qc_json", "summary_tsv"}
     assert written["report_html"].name == "SYNTHETIC_SAMPLE_report.html"

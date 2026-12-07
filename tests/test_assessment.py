@@ -487,6 +487,40 @@ def test_str_expansion_sets_classification():
     assert out.iloc[0]["classification"] == "partially_explained"
 
 
+def test_suppress_str_intermediate_when_solved():
+    from pdvar import report
+
+    rows = pd.DataFrame(
+        [
+            {
+                "sample_id": "S1",
+                "gene": "PRKN",
+                "inheritance_status": "AR_hom",
+                "variant_id": "prkn",
+            },
+            {
+                "sample_id": "S1",
+                "gene": "ATXN1",
+                "inheritance_status": "str_intermediate",
+                "str_intermediate": True,
+                "variant_id": "atxn1-inter",
+            },
+            {
+                "sample_id": "S2",
+                "gene": "ATXN1",
+                "inheritance_status": "str_intermediate",
+                "str_intermediate": True,
+                "variant_id": "atxn1-alone",
+            },
+        ]
+    )
+    out = report.suppress_str_intermediate_if_solved(rows, cfg={})
+    by_id = out.set_index("variant_id")["inheritance_status"]
+    assert by_id["prkn"] == "AR_hom"
+    assert by_id["atxn1-inter"] == "not_qualifying"
+    assert by_id["atxn1-alone"] == "str_intermediate"
+
+
 def test_intron_only_ad_is_partial_including_mapt():
     intron = pd.DataFrame(
         [

@@ -47,7 +47,7 @@ LEAD_COLUMNS = [
     "rank", "sample_id", "gene", "moi", "inheritance_status",
     "variant_id", "chrom", "pos", "ref", "alt", "end",
     "hgvsc", "hgvsp", "svtype", "svlen",
-    "str_repcn", "str_repeat_ci", "repeat_count", "str_locus",
+    "str_motif", "str_repcn", "str_repeat_ci", "repeat_count", "str_locus",
 ]
 TRAIL_COLUMNS = ["followup_reason"]
 
@@ -62,6 +62,7 @@ RANKED_SUMMARY_COLUMNS = [
     ("hgvsc", "hgvsc"),
     ("hgvsp", "hgvsp"),
     ("STR alleles", "alt"),
+    ("STR motif", "str_motif"),
     ("STR REPCN", "str_repcn"),
     ("STR repeat CI", "str_repeat_ci"),
     ("ClinVar", "clinvar_class"),
@@ -163,14 +164,55 @@ def rank_candidates(df: pd.DataFrame) -> pd.DataFrame:
     return df.drop(columns=drop_cols)
 
 
-def _must_keep_mask(df: pd.DataFrame) -> pd.Series:
+def samples_with_solved_findings(df: pd.DataFrame, cfg: dict | None = None) -> set[str]:
+    """Sample IDs whose liability classification would be ``solved``."""
+    if df is None or df.empty or "sample_id" not in df.columns:
+        return set()
+    from . import liability
+
+    samples = sorted({str(sample) for sample in df["sample_id"].tolist()})
+    classes = liability.classify_cohort(df, samples, cfg=cfg)
+    if classes.empty or "classification" not in classes.columns:
+        return set()
+    solved = classes["classification"].fillna("").astype(str).eq("solved")
+    return set(classes.loc[solved, "sample_id"].astype(str))
+
+
+def suppress_str_intermediate_if_solved(
+    df: pd.DataFrame, cfg: dict | None = None
+) -> pd.DataFrame:
+    """Demote ``str_intermediate`` when the sample already has a Mendelian/STR solve.
+
+    Intermediate / gray-zone STR hits are triage signals for otherwise-unsolved
+    samples only. Pathogenic SNVs/SVs/``str_expanded`` (etc.) that already solve
+    the sample suppress intermediate STR shortlisting and liability partials.
+    """
+    if df is None or df.empty or "inheritance_status" not in df.columns:
+        return df
+    status = df["inheritance_status"].fillna("").astype(str)
+    intermediate = status.eq("str_intermediate")
+    if not intermediate.any():
+        return df
+    solved_ids = samples_with_solved_findings(df, cfg=cfg)
+    if not solved_ids:
+        return df
+    hit = intermediate & df["sample_id"].astype(str).isin(solved_ids)
+    if not hit.any():
+        return df
+    out = df.copy()
+    out.loc[hit, "inheritance_status"] = "not_qualifying"
+    return out
+
+
+def _must_keep_mask(df: pd.DataFrame, solved_sample_ids: set[str] | None = None) -> pd.Series:
     """Rows that must not be crowded out of the per-sample shortlist.
 
     ClinVar P/LP coding alleles, Gauchian GBA1 calls, risk statuses, scored
     LoF SVs, and AR follow-up genes (single-het / review_conflict) are the
     findings a rereview must see even when Introme fills the top-N with intron
     AR labels. Follow-up alleles sort after Mendelian solves via
-    ``STATUS_PRIORITY``.
+    ``STATUS_PRIORITY``. ``str_intermediate`` is force-kept only for samples
+    that do not already have a solved finding.
     """
     status = df["inheritance_status"].fillna("").astype(str) if "inheritance_status" in df.columns else pd.Series("", index=df.index)
     clin = df["clinvar_class"].fillna("").astype(str) if "clinvar_class" in df.columns else pd.Series("", index=df.index)
@@ -208,6 +250,9 @@ def _must_keep_mask(df: pd.DataFrame) -> pd.Series:
             *FOLLOWUP_STATUSES,
         }
     )
+    if solved_sample_ids:
+        sample = df["sample_id"].astype(str) if "sample_id" in df.columns else pd.Series("", index=df.index)
+        force_status = force_status & ~(status.eq("str_intermediate") & sample.isin(solved_sample_ids))
     # Introme / intron-only AD_candidate noise is ranked at priority 1 and must
     # not force-keep past the top-N cut (coding / P/LP AD still force-kept).
     intron_ad = status.eq("AD_candidate") & _intronic_rank_penalty(df).eq(1)
@@ -235,15 +280,24 @@ def order_candidate_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df.loc[:, lead + rest + trail]
 
 
-def patient_candidates(df: pd.DataFrame, max_per_patient: int) -> pd.DataFrame:
+def patient_candidates(
+    df: pd.DataFrame, max_per_patient: int, cfg: dict | None = None
+) -> pd.DataFrame:
     """Top-N per sample among qualifying rows, plus forced clinical keepers.
 
     Generic ``mtdna_variant`` rows (score 0 / ClinVar B/LB haplogroup alleles) are
     not shortlisted. Only ``mtdna_pathogenic_candidate`` mtDNA appears, via the
-    must-keep mask.
+    must-keep mask. ``str_intermediate`` is omitted when the sample already has
+    a solved finding (pathogenic SNV/SV/``str_expanded`` etc.).
     """
     ranked = rank_candidates(df)
+    solved_ids = samples_with_solved_findings(ranked, cfg=cfg)
     status = ranked["inheritance_status"].fillna("").astype(str)
+    sample = ranked["sample_id"].astype(str) if "sample_id" in ranked.columns else pd.Series("", index=ranked.index)
+    drop_intermediate = status.eq("str_intermediate") & sample.isin(solved_ids)
+    if drop_intermediate.any():
+        ranked = ranked.loc[~drop_intermediate].copy()
+        status = ranked["inheritance_status"].fillna("").astype(str)
     follow = (
         ranked["followup_reason"].fillna("").astype(str).str.strip().ne("")
         if "followup_reason" in ranked.columns
@@ -259,7 +313,7 @@ def patient_candidates(df: pd.DataFrame, max_per_patient: int) -> pd.DataFrame:
         qualifying = reportable.copy()
     qualifying["rank"] = qualifying.groupby("sample_id", sort=False).cumcount() + 1
     top = qualifying[qualifying["rank"] <= max_per_patient]
-    must = reportable[_must_keep_mask(reportable)]
+    must = reportable[_must_keep_mask(reportable, solved_sample_ids=solved_ids)]
     out = pd.concat([top, must], ignore_index=False).drop_duplicates()
     out = out.sort_values(["sample_id", "rank"], kind="mergesort")
     out["rank"] = out.groupby("sample_id", sort=False).cumcount() + 1
