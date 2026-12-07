@@ -358,6 +358,9 @@ def assess_sample(
         classification = str(classes.iloc[0]["classification"]) if not classes.empty else "unexplained"
         candidates = _maybe_stubs(candidates, classification)
     else:
+        # Intermediate STRs are for otherwise-unsolved samples only: demote before
+        # liability / shortlist when a Mendelian or pathogenic STR solve exists.
+        scored = report.suppress_str_intermediate_if_solved(scored, liability_cfg)
         classes = liability.classify_cohort(
             scored,
             [sample_id],
@@ -374,7 +377,11 @@ def assess_sample(
             classification=classification,
             cfg=cfg,
         )
-        candidates = report.patient_candidates(scored, cfg["report"]["max_candidates_per_patient"])
+        candidates = report.patient_candidates(
+            scored,
+            cfg["report"]["max_candidates_per_patient"],
+            cfg=liability_cfg,
+        )
         candidates = _maybe_stubs(candidates, classification)
 
     qc = dict(sample.get("qc") or {})

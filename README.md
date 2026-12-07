@@ -155,7 +155,7 @@ Panel MOI (`AD` / `AR` / `XL` / `RISK` / `UNKNOWN`) plus tier gates decide wheth
 | `risk_carrier`, `risk_biallelic` | Risk gene (e.g. GBA1); biallelic is stronger but still partial |
 | `mtdna_pathogenic_candidate` | High-evidence mtDNA; not a nuclear Mendelian solve |
 | `str_expanded` | Expansion at or above a cited pathogenic floor |
-| `str_intermediate` | Allele at or above a cited intermediate floor, below pathogenic (review / partial) |
+| `str_intermediate` | Allele at or above a cited intermediate floor, below pathogenic (review / partial; shortlisted only when the sample is otherwise unsolved; RFC1/NOP56/ATXN10 omit the floor) |
 | `AD_gof_intronic`, `AR_intronic_candidate` | Demoted intron / Introme support |
 | `not_qualifying` | Below MOI tier (or off-panel) — dropped from `candidates.tsv` unless `followup_reason` is set. Kept in the TSV for follow-up; omitted from `report.html` |
 | `module_not_assessed` | Empty unexplained shortlist stub naming a required module that did not run |

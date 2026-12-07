@@ -87,9 +87,9 @@ def test_sample_callsets_ingested_and_kept(tmp_path, cfg):
     assert rfc1["str_repcn"] == "11/80"
     assert rfc1["str_repeat_ci"] == "11-11/70-95"
     assert rfc1["variant_id"] == "4-39348425-A-<STR11>,<STR80>-RFC1"
-    # Fixture allele 11/80 is below pathogenic (400) but meets intermediate (11).
+    # Fixture allele 11/80 is below pathogenic (400); RFC1 omits intermediate_min.
     assert bool(rfc1["str_expanded"]) is False
-    assert bool(rfc1["str_intermediate"]) is True
+    assert pd.isna(rfc1["str_intermediate"])
     deletion = table[table["hit_source"] == "gauchian"].iloc[0]
     assert deletion["consequence"] == "transcript_ablation"
     assert deletion["zygosity"] == "hom"

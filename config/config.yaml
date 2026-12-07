@@ -298,8 +298,12 @@ biomarkers:
 # (mirrored in workflow/assets/expansionhunter_catalog_sources.tsv); alleles at
 # or above that floor but below pathogenic_min_repeats get str_intermediate
 # (qualifying triage tag, not the solved str_expanded path). Loci without a
-# cited intermediate range omit the key. Full age-of-onset / typical-onset /
-# pathogenic / intermediate ranges are in the TSV.
+# cited intermediate range omit the key. Loci whose STRchive intermediate band
+# starts near the reference length and spans almost to pathogenic (RFC1, NOP56,
+# ATXN10) also omit the key — size-only intermediate would flag nearly every
+# carrier. Full age-of-onset / typical-onset / pathogenic / intermediate ranges
+# are in the TSV. str_intermediate is shortlisted only when the sample has no
+# Mendelian / pathogenic-STR solve.
 # Recessive STR loci solve only with a biallelic expansion and a confirmed
 # pathogenic motif. Until the motif is parsed, a one-allele RFC1 expansion is
 # partially_explained with followup_reason.
@@ -342,8 +346,9 @@ str_loci:
   ATXN10:
     gene: ATXN10
     pathogenic_min_repeats: 800
-    intermediate_min_repeats: 33
-    citation: "STRchive SCA10_ATXN10 (https://strchive.org/loci/sca10_atxn10/): pathogenic 800–4500 (intermediate 33–850); GeneReviews NBK1175"
+    # No intermediate_min_repeats: STRchive intermediate 33–850 is near-reference
+    # through almost the full pathogenic span; size-only intermediate is not useful.
+    citation: "STRchive SCA10_ATXN10 (https://strchive.org/loci/sca10_atxn10/): pathogenic 800–4500 (intermediate 33–850 omitted for triage); GeneReviews NBK1175"
   PPP2R2B:
     gene: PPP2R2B
     pathogenic_min_repeats: 51
@@ -367,8 +372,10 @@ str_loci:
   RFC1:
     gene: RFC1
     pathogenic_min_repeats: 400
-    intermediate_min_repeats: 11
-    citation: "STRchive CANVAS_RFC1 (https://strchive.org/loci/canvas_rfc1/): pathogenic 400–2750 (intermediate 11–200); biallelic and motif-specific — EH size alone is a triage flag; GeneReviews NBK564656"
+    # No intermediate_min_repeats: STRchive intermediate 11–200 starts at the
+    # reference length and flags nearly all size carriers; pathogenic solve stays
+    # biallelic + AAGGG motif at ≥400.
+    citation: "STRchive CANVAS_RFC1 (https://strchive.org/loci/canvas_rfc1/): pathogenic 400–2750 (intermediate 11–200 omitted for triage); biallelic and motif-specific — EH size alone is a triage flag; GeneReviews NBK564656"
   HTT:
     gene: HTT
     pathogenic_min_repeats: 36
@@ -387,8 +394,9 @@ str_loci:
   NOP56:
     gene: NOP56
     pathogenic_min_repeats: 650
-    intermediate_min_repeats: 15
-    citation: "STRchive SCA36_NOP56 (https://strchive.org/loci/sca36_nop56/): pathogenic 650–2500 (intermediate 15–649); GeneReviews NBK535148"
+    # No intermediate_min_repeats: STRchive intermediate 15–649 spans nearly to
+    # pathogenic; size-only intermediate is not a useful gray-zone triage tag.
+    citation: "STRchive SCA36_NOP56 (https://strchive.org/loci/sca36_nop56/): pathogenic 650–2500 (intermediate 15–649 omitted for triage); GeneReviews NBK535148"
   JPH3:
     gene: JPH3
     pathogenic_min_repeats: 40

@@ -34,6 +34,11 @@ def test_str_loci_pd_panel_has_cited_cutoffs():
         assert "not in vendored EH catalog" not in str(loci[key]["citation"])
 
 
+# STRchive intermediate bands that start near reference and are not triage-useful
+# as size-only str_intermediate (pathogenic floor still applies).
+STR_INTERMEDIATE_OMITTED = frozenset({"RFC1", "NOP56", "ATXN10"})
+
+
 def test_str_loci_intermediate_floors_match_catalog_tsv():
     """intermediate_min_repeats mirrors TSV intermediate_range lower bounds."""
     import csv
@@ -46,7 +51,7 @@ def test_str_loci_intermediate_floors_match_catalog_tsv():
         locus = row["locus_id"]
         raw = (row.get("intermediate_range") or "").strip()
         meta = cfg["str_loci"].get(locus) or {}
-        if not raw:
+        if locus in STR_INTERMEDIATE_OMITTED or not raw:
             assert meta.get("intermediate_min_repeats") is None, locus
             continue
         low = int(raw.split("-", 1)[0])

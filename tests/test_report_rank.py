@@ -214,7 +214,11 @@ def test_followup_single_het_force_kept_after_mendelian_solves():
 
 
 def test_str_intermediate_survives_intronic_ar_flood():
-    """Intermediate/gray-zone STR must stay shortlisted without taking pathogenic priority."""
+    """Intermediate/gray-zone STR must stay shortlisted without taking pathogenic priority.
+
+    Intronic AR_hom rows here are intentionally weak / non-coding so they do not
+    count as a Mendelian solve for the unsolved-only intermediate gate.
+    """
     rows = [
         {
             "sample_id": "MH06257",
@@ -238,7 +242,8 @@ def test_str_intermediate_survives_intronic_ar_flood():
                 "variant_id": f"intron{i}",
                 "consequence": "intron_variant",
                 "clinvar_class": "none",
-                "inheritance_status": "AR_hom",
+                # AR_intronic_candidate is not a sample-level solve.
+                "inheritance_status": "AR_intronic_candidate",
                 "hit_source": "small_variant",
                 "dosage_mechanism": "other",
                 "scored_dosage": False,
@@ -248,7 +253,78 @@ def test_str_intermediate_survives_intronic_ar_flood():
         )
     top = patient_candidates(pd.DataFrame(rows), max_per_patient=20)
     assert "ATXN1_inter" in set(top["variant_id"])
-    assert len(top) > 20
+    # Intermediate ranks above AR_intronic_candidate flood and is force-kept.
+    assert list(top["variant_id"])[0] == "ATXN1_inter"
+
+
+def test_str_intermediate_dropped_when_sample_solved():
+    """Intermediate STR is not shortlisted when a Mendelian solve already exists."""
+    rows = [
+        {
+            "sample_id": "S1",
+            "gene": "PINK1",
+            "variant_id": "pink1_hom",
+            "consequence": "missense_variant",
+            "clinvar_class": "P/LP",
+            "inheritance_status": "AR_hom",
+            "hit_source": "small_variant",
+            "dosage_mechanism": "other",
+            "scored_dosage": False,
+            "evidence_score": 10,
+            "tier": 1,
+        },
+        {
+            "sample_id": "S1",
+            "gene": "ATXN1",
+            "variant_id": "ATXN1_inter",
+            "consequence": "short_tandem_repeat_variant",
+            "clinvar_class": "none",
+            "inheritance_status": "str_intermediate",
+            "hit_source": "expansionhunter",
+            "dosage_mechanism": "other",
+            "scored_dosage": False,
+            "evidence_score": 4,
+            "tier": 3,
+        },
+    ]
+    top = patient_candidates(pd.DataFrame(rows), max_per_patient=20)
+    assert "pink1_hom" in set(top["variant_id"])
+    assert "ATXN1_inter" not in set(top["variant_id"])
+
+
+def test_str_intermediate_kept_when_only_partial():
+    """Intermediate STR stays when the sample has partial findings but no solve."""
+    rows = [
+        {
+            "sample_id": "S1",
+            "gene": "GBA1",
+            "variant_id": "gba1_risk",
+            "consequence": "missense_variant",
+            "clinvar_class": "none",
+            "inheritance_status": "risk_carrier",
+            "hit_source": "gauchian",
+            "dosage_mechanism": "other",
+            "scored_dosage": False,
+            "evidence_score": 6,
+            "tier": 2,
+        },
+        {
+            "sample_id": "S1",
+            "gene": "ATXN1",
+            "variant_id": "ATXN1_inter",
+            "consequence": "short_tandem_repeat_variant",
+            "clinvar_class": "none",
+            "inheritance_status": "str_intermediate",
+            "hit_source": "expansionhunter",
+            "dosage_mechanism": "other",
+            "scored_dosage": False,
+            "evidence_score": 4,
+            "tier": 3,
+        },
+    ]
+    top = patient_candidates(pd.DataFrame(rows), max_per_patient=20)
+    assert "ATXN1_inter" in set(top["variant_id"])
+    assert "gba1_risk" in set(top["variant_id"])
 
 
 def test_str_expanded_survives_intronic_ar_flood():
