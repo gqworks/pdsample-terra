@@ -8,10 +8,42 @@ for ``str_expanded``, and ``intermediate_min_repeats`` for the second-tier
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 
 import pandas as pd
+
+# Fractional distance from the benign-range roof toward pathogenic_min used to
+# raise STRchive intermediate floors for triage (see ``triage_intermediate_min``).
+INTERMEDIATE_TRIAGE_GAP_FRACTION = 0.25
+
+
+def triage_intermediate_min(
+    strchive_intermediate_min: int,
+    pathogenic_min: int,
+    *,
+    fraction: float = INTERMEDIATE_TRIAGE_GAP_FRACTION,
+) -> int:
+    """Raise a STRchive intermediate floor by distance from the benign roof.
+
+    Benign roof ``R`` is ``strchive_intermediate_min - 1`` (STRchive intermediate
+    bands abut the normal/benign range). The triage floor is one fixed fraction
+    of the gap ``(pathogenic_min - R)`` above that roof, never below the STRchive
+    minimum and never at/above the pathogenic floor:
+
+    ``min(pathogenic_min - 1, max(strchive_min, ceil(R + fraction * (pathogenic_min - R))))``
+
+    Near-reference STRchive bands (e.g. ATXN10 33–850, RFC1 11–200, NOP56 15–649)
+    rise substantially; classical gray zones stay at or near STRchive.
+    """
+    strchive_min = int(strchive_intermediate_min)
+    path_min = int(pathogenic_min)
+    if path_min <= 1:
+        return strchive_min
+    benign_roof = strchive_min - 1
+    raised = int(math.ceil(benign_roof + float(fraction) * (path_min - benign_roof)))
+    return min(path_min - 1, max(strchive_min, raised))
 
 from .normalize import derive_zygosity, normalize_clinvar
 from .vcf_stream import chrom_bare, iter_vcf, read_samples
